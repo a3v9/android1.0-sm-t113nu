@@ -1,0 +1,25 @@
+name: Build Android 1.0 for SM-T113NU
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build
+        run: bash build/build.sh "$RUNNER_TEMP/work"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.0-SM-T113NU
+          path: ${{ runner.temp }}/work/out/*.zip
+          if-no-files-found: error

@@ -1,0 +1,90 @@
+project system/core/
+diff --git a/init/devices.c b/init/devices.c
+index 10fef93..0b5e2f7 100644
+--- a/init/devices.c
++++ b/init/devices.c
+@@ -18,6 +18,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <sys/stat.h>
++#include <sys/sysmacros.h>
+ #include <sys/types.h>
+ 
+ #include <fcntl.h>
+@@ -45,6 +46,7 @@ struct uevent {
+     const char *path;
+     const char *subsystem;
+     const char *firmware;
++    const char *partname;
+     int major;
+     int minor;
+ };
+@@ -271,11 +273,11 @@ static void make_device(const char *path, int block, int major, int minor)
+     mode_t mode;
+     dev_t dev;
+ 
+-    if(major > 255 || minor > 255)
+-        return;
+-
++    /* Newer kernels hand out majors/minors above 255 (e.g. eMMC
++     * partitions past the per-disk minor range live on major 259), so use
++     * the full Linux dev_t encoding instead of the old 8:8 one. */
+     mode = get_device_perm(path, &uid, &gid) | (block ? S_IFBLK : S_IFCHR);
+-    dev = (major << 8) | minor;
++    dev = makedev(major, minor);
+     mknod(path, mode, dev);
+     chown(path, uid, gid);
+ }
+@@ -304,6 +306,7 @@ static void parse_event(const char *msg, struct uevent *uevent)
+     uevent->path = "";
+     uevent->subsystem = "";
+     uevent->firmware = "";
++    uevent->partname = "";
+     uevent->major = -1;
+     uevent->minor = -1;
+ 
+@@ -321,6 +324,9 @@ static void parse_event(const char *msg, struct uevent *uevent)
+         } else if(!strncmp(msg, "FIRMWARE=", 9)) {
+             msg += 9;
+             uevent->firmware = msg;
++        } else if(!strncmp(msg, "PARTNAME=", 9)) {
++            msg += 9;
++            uevent->partname = msg;
+         } else if(!strncmp(msg, "MAJOR=", 6)) {
+             msg += 6;
+             uevent->major = atoi(msg);
+@@ -342,6 +348,7 @@ static void parse_event(const char *msg, struct uevent *uevent)
+ static void handle_device_event(struct uevent *uevent)
+ {
+     char devpath[96];
++    char linkpath[80] = "";
+     char *base, *name;
+     int block;
+ 
+@@ -393,12 +400,26 @@ static void handle_device_event(struct uevent *uevent)
+ 
+     snprintf(devpath, sizeof(devpath), "%s%s", base, name);
+ 
++    /* GPT partitions of the internal eMMC (mmcblk0) also get a stable
++     * /dev/block/by-name/<PARTNAME> link, like newer Android releases. */
++    if(block && uevent->partname[0] && !strncmp(name, "mmcblk0p", 8) &&
++       strlen(uevent->partname) < 48 && !strchr(uevent->partname, '/')) {
++        snprintf(linkpath, sizeof(linkpath), "/dev/block/by-name/%s",
++                 uevent->partname);
++    }
++
+     if(!strcmp(uevent->action, "add")) {
+         make_device(devpath, block, uevent->major, uevent->minor);
++        if(linkpath[0]) {
++            mkdir("/dev/block/by-name", 0755);
++            symlink(devpath, linkpath);
++        }
+         return;
+     }
+ 
+     if(!strcmp(uevent->action, "remove")) {
++        if(linkpath[0])
++            unlink(linkpath);
+         unlink(devpath);
+         return;
+     }

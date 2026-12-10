@@ -1,0 +1,96 @@
+#!/sbin/sh
+# TWRP installer: Android 1.0 for Samsung SM-T113NU (Galaxy Tab 3 Lite 7.0 VE)
+#
+# 1. formats /system as ext4 and copies Android 1.0 into it
+# 2. flashes boot.img (stock 3.10 kernel + Android 1.0 ramdisk) to KERNEL
+# 3. wipes /data (except /data/media = internal storage files) and /cache
+#
+# Nothing else is touched: recovery, EFS, modem and bootloader stay as they are.
+
+OUTFD=$2
+ZIP="$3"
+BY=/dev/block/platform/sprd-sdhci.3/by-name
+
+ui_print() { echo "ui_print $*" >&$OUTFD; echo "ui_print" >&$OUTFD; }
+progress() { echo "set_progress $1" >&$OUTFD; }
+abort() { ui_print "ERROR: $*"; exit 1; }
+
+ui_print " "
+ui_print "  Android 1.0 for SM-T113NU"
+ui_print "  (AOSP 1.0 / FroyoComb + vendor_mlx)"
+ui_print " "
+
+# ---- is this the right tablet? --------------------------------------------
+ID="$(getprop ro.product.device) $(getprop ro.build.product) $(getprop ro.product.model) $(getprop ro.product.name)"
+case "$ID" in
+    *goyave*|*T113*|*t113*) ;;
+    *) abort "this zip is only for the SM-T113NU (recovery reports: $ID)" ;;
+esac
+for p in system userdata CSC KERNEL; do
+    [ -b "$BY/$p" ] || abort "partition $BY/$p not found"
+done
+
+TMP=/tmp/android10
+rm -rf $TMP; mkdir -p $TMP
+umount /system 2>/dev/null; umount /data 2>/dev/null; umount /cache 2>/dev/null
+
+# ---- /system ----------------------------------------------------------------
+ui_print "Formatting /system as ext4..."
+# Kernel 3.10 can't mount metadata_csum/64bit filesystems that new mke2fs
+# versions create by default, so prefer make_ext4fs.
+if command -v make_ext4fs >/dev/null 2>&1; then
+    make_ext4fs "$BY/system" >/dev/null 2>&1 || abort "make_ext4fs failed"
+elif command -v mke2fs >/dev/null 2>&1; then
+    mke2fs -F -t ext4 -b 4096 -O ^metadata_csum,^64bit "$BY/system" >/dev/null 2>&1 \
+        || mke2fs -F -t ext4 -b 4096 "$BY/system" >/dev/null 2>&1 \
+        || abort "mke2fs failed"
+else
+    abort "no make_ext4fs/mke2fs in this recovery"
+fi
+progress 0.15
+mkdir -p /system
+mount -t ext4 "$BY/system" /system || abort "cannot mount /system"
+
+ui_print "Installing system files..."
+cd / && unzip -o "$ZIP" 'system/*' -d / >/dev/null || abort "extracting system files failed"
+progress 0.6
+ui_print "Setting permissions and symlinks..."
+unzip -p "$ZIP" perms.sh > $TMP/perms.sh || abort "perms.sh missing"
+sh $TMP/perms.sh > $TMP/perms.log 2>&1
+[ -s $TMP/perms.log ] && ui_print "  (some permission warnings, see /tmp/android10/perms.log)"
+[ -x /system/bin/app_process ] || abort "/system looks incomplete (no app_process)"
+cd /
+sync
+umount /system
+progress 0.75
+
+# ---- boot -------------------------------------------------------------------
+ui_print "Flashing boot.img to KERNEL..."
+unzip -p "$ZIP" boot.img > $TMP/boot.img || abort "extracting boot.img failed"
+dd if=$TMP/boot.img of="$BY/KERNEL" bs=4096 >/dev/null 2>&1 || abort "writing KERNEL failed"
+sync
+progress 0.85
+
+# ---- data / cache -----------------------------------------------------------
+ui_print "Wiping /data (keeping /data/media) and /cache..."
+mkdir -p /data /cache
+if mount -t ext4 "$BY/userdata" /data 2>/dev/null; then
+    for f in /data/* /data/.[!.]*; do
+        [ -e "$f" ] || continue
+        [ "$f" = "/data/media" ] && continue
+        rm -rf "$f"
+    done
+    umount /data
+else
+    ui_print "  could not mount /data - do Wipe > Format Data in TWRP, then reboot"
+fi
+if mount -t ext4 "$BY/CSC" /cache 2>/dev/null; then
+    rm -rf /cache/* /cache/.[!.]* 2>/dev/null
+    umount /cache
+fi
+progress 1.0
+
+ui_print " "
+ui_print "Done. First boot takes several minutes (dexopt)."
+ui_print "To go back: flash stock T113NUUBU0AQB1 with Odin."
+exit 0

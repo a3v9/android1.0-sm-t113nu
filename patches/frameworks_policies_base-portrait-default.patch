@@ -1,0 +1,51 @@
+project frameworks/policies/base/
+diff --git a/phone/com/android/internal/policy/impl/PhoneWindowManager.java b/phone/com/android/internal/policy/impl/PhoneWindowManager.java
+index 250d2d4..e62c840 100644
+--- a/phone/com/android/internal/policy/impl/PhoneWindowManager.java
++++ b/phone/com/android/internal/policy/impl/PhoneWindowManager.java
+@@ -1290,18 +1290,30 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         mContext.sendBroadcast(intent);
+     }
+ 
++    /**
++     * Rotations that give a portrait / landscape picture on this panel.
++     * The defaults match the original portrait-native G1 behaviour; boards
++     * with a landscape-native LCD set ro.mlx.portrait_rotation (and
++     * ro.mlx.landscape_rotation) in their build properties.
++     */
++    private static final int PORTRAIT_ROTATION =
++            SystemProperties.getInt("ro.mlx.portrait_rotation", Surface.ROTATION_0) & 3;
++    private static final int LANDSCAPE_ROTATION =
++            SystemProperties.getInt("ro.mlx.landscape_rotation", Surface.ROTATION_90) & 3;
++
+     public int rotationForOrientation(int orientation) {
+         switch (orientation) {
+             case ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:
+                 //always return landscape if orientation set to landscape
+-                return Surface.ROTATION_90;
++                return LANDSCAPE_ROTATION;
+             case ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:
+                 //always return portrait if orientation set to portrait
+-                return Surface.ROTATION_0;
++                return PORTRAIT_ROTATION;
+             case ActivityInfo.SCREEN_ORIENTATION_SENSOR:
+                 if(mOrientationSensorEnabled) {
+                     //consider only sensor based orientation keyboard slide ignored
+-                    return mSensorRotation >= 0 ? mSensorRotation : Surface.ROTATION_0;
++                    return mSensorRotation == Surface.ROTATION_90
++                            ? LANDSCAPE_ROTATION : PORTRAIT_ROTATION;
+                 }
+                 //if orientation sensor is disabled fall back to default behaviour
+                 //based on lid
+@@ -1310,9 +1322,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         // or orientation sensor disabled
+         //or case.unspecified
+         if(mLidOpen) {
+-            return Surface.ROTATION_90;
++            return LANDSCAPE_ROTATION;
+         } else {
+-            return Surface.ROTATION_0;
++            return PORTRAIT_ROTATION;
+         }
+     }
+     

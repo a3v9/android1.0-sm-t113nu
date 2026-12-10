@@ -1,0 +1,48 @@
+project frameworks/base/
+diff --git a/libs/ui/EGLDisplaySurface.cpp b/libs/ui/EGLDisplaySurface.cpp
+index 057700a..fee4e3e 100644
+--- a/libs/ui/EGLDisplaySurface.cpp
++++ b/libs/ui/EGLDisplaySurface.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include <cutils/log.h>
+ #include <cutils/atomic.h>
++#include <cutils/properties.h>
+ 
+ #include <ui/SurfaceComposerClient.h>
+ #include <ui/DisplayInfo.h>
+@@ -450,6 +451,25 @@ status_t EGLDisplaySurface::mapFrameBuffer()
+         }
+     }
+ 
++    /*
++     * Drivers are free to ignore the channel layout requested above, so
++     * pick the pixelflinger format from what FBIOGET_VSCREENINFO reports.
++     * ro.mlx.fb_format=bgra|rgba|rgb565 overrides the detection.
++     */
++    int fbFormat = GGL_PIXEL_FORMAT_BGRA_8888;
++    if (info.bits_per_pixel == 16) {
++        fbFormat = GGL_PIXEL_FORMAT_RGB_565;
++    } else if (info.red.offset == 0 && info.blue.offset == 16) {
++        fbFormat = GGL_PIXEL_FORMAT_RGBA_8888;
++    }
++    char fmt[PROPERTY_VALUE_MAX];
++    if (property_get("ro.mlx.fb_format", fmt, "") > 0) {
++        if (!strcmp(fmt, "rgba"))        fbFormat = GGL_PIXEL_FORMAT_RGBA_8888;
++        else if (!strcmp(fmt, "bgra"))   fbFormat = GGL_PIXEL_FORMAT_BGRA_8888;
++        else if (!strcmp(fmt, "rgb565")) fbFormat = GGL_PIXEL_FORMAT_RGB_565;
++    }
++    LOGI("framebuffer pixel format = %d", fbFormat);
++
+     mFlags = flags;
+     mInfo = info;
+     mFinfo = finfo;
+@@ -461,7 +481,7 @@ status_t EGLDisplaySurface::mapFrameBuffer()
+         mFb[i].height  = info.yres;
+         mFb[i].stride  = finfo.line_length / (info.bits_per_pixel >> 3);
+         mFb[i].data    = (GGLubyte*)(offscreen[i]);
+-        mFb[i].format  = GGL_PIXEL_FORMAT_BGRA_8888;
++        mFb[i].format  = fbFormat;
+     }
+     return fd;
+ }

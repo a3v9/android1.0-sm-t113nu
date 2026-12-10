@@ -1,0 +1,38 @@
+project frameworks/base/
+diff --git a/services/java/com/android/server/InputDevice.java b/services/java/com/android/server/InputDevice.java
+index 70bf38e..201f56e 100644
+--- a/services/java/com/android/server/InputDevice.java
++++ b/services/java/com/android/server/InputDevice.java
+@@ -16,6 +16,7 @@
+ 
+ package com.android.server;
+ 
++import android.os.SystemProperties;
+ import android.util.Log;
+ import android.view.Display;
+ import android.view.MotionEvent;
+@@ -26,6 +27,16 @@ public class InputDevice {
+     /** Amount that trackball needs to move in order to generate a key event. */
+     static final int TRACKBALL_MOVEMENT_THRESHOLD = 6;
+ 
++    /**
++     * Rotation (Surface.ROTATION_*) of the touch panel's coordinate frame
++     * relative to the LCD's native scan-out frame. 0 on most devices. On
++     * tablets whose LCD scans out in landscape but whose touch controller
++     * reports portrait coordinates, set ro.mlx.touch_rotation to the
++     * rotation that makes the picture upright in portrait.
++     */
++    static final int TOUCH_ROTATION =
++            SystemProperties.getInt("ro.mlx.touch_rotation", 0) & 3;
++
+     final int id;
+     final int classes;
+     final String name;
+@@ -76,6 +87,7 @@ public class InputDevice {
+             float scaledPressure = 1.0f;
+             float scaledSize = 0;
+             if (isAbs) {
++                orientation = (orientation - TOUCH_ROTATION + 4) & 3;
+                 int w = display.getWidth()-1;
+                 int h = display.getHeight()-1;
+                 if (orientation == Surface.ROTATION_90
