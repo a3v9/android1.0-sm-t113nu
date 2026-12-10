@@ -6,10 +6,11 @@ source (FroyoComb reconstruction) plus
 into a **TWRP-flashable zip** for the SM-T113NU. The default orientation is
 **portrait**.
 
-> Status: everything up to the build has been checked: every patch applies to
-> the exact 1.0 revisions, and boot.img and zip packaging were tested. The
-> Android 1.0 build itself has **not** been run yet, and the result has
-> **not** been booted on a tablet. Expect to iterate.
+> Status: the GitHub Actions build completes (about 20 min) and produces the
+> flashable zip. The zip was inspected: boot.img holds the stock kernel and
+> dt.img, the ramdisk has this init.rc, vtouch and adbd, and the patched code
+> is present in init, services.jar, android.policy.jar and libui.so. It has
+> **not** been booted on a tablet yet. Expect to iterate.
 
 ## What's here
 
