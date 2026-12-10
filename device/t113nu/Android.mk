@@ -1,6 +1,6 @@
 LOCAL_PATH := $(call my-dir)
 
-ifeq ($(TARGET_DEVICE),t113nu)
+ifeq ($(TARGET_PRODUCT),t113nu)
 
 # Stock SM-T113NU kernel (3.10.17, from T113NUUBU0AQB1 boot.img). The build's
 # own boot.img is only an intermediate; see tools/mkbootimg_sprd.py.

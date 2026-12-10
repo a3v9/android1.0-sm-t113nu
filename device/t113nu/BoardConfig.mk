@@ -2,7 +2,7 @@
 # "goyavewifixtc"): Spreadtrum SC7730S (SC8830 family, Cortex-A7), 1 GB RAM,
 # 1024x600 landscape-native LCD (vx5b3d bridge), Zinitix BT532 touch, eMMC.
 #
-# Found by the build as vendor/*/$(TARGET_DEVICE)/BoardConfig.mk.
+# Found by the build as vendor/*/$(TARGET_PRODUCT)/BoardConfig.mk.
 
 TARGET_BOARD_PLATFORM := sc8830
 TARGET_BOOTLOADER_BOARD_NAME := t113nu
