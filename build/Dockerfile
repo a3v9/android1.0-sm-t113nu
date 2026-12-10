@@ -8,14 +8,16 @@ RUN sed -Ei 's|https?://[a-z.]*archive\.ubuntu\.com|http://old-releases.ubuntu.c
       gnupg flex bison gperf build-essential gcc-multilib g++-multilib zip unzip curl wget \
       python python-markdown xsltproc libc6-dev libncurses5-dev:i386 x11proto-core-dev \
       libx11-dev:i386 libreadline6-dev:i386 libgl1-mesa-dev gcc-4.4 g++-4.4 \
-      gcc-4.4-multilib g++-4.4-multilib mingw32 tofrodos libxml2-utils zlib1g-dev:i386 \
+      gcc-4.4-multilib g++-4.4-multilib mingw32 tofrodos libxml2-utils zlib1g-dev lib32z1-dev \
       git-core ca-certificates patch \
  && ln -sf /usr/lib/i386-linux-gnu/mesa/libGL.so.1 /usr/lib/i386-linux-gnu/libGL.so \
  && rm -rf /var/lib/apt/lists/*
 
 # AOSP 1.0 builds all host tools with -m32, and gcc-4.4 on 12.04 only looks in
 # /usr/lib32 for 32-bit libraries, not in the multiarch dirs where the :i386
-# -dev packages put them ("cannot find -lz"). Mirror them into /usr/lib32.
+# -dev packages put them. Mirror them into /usr/lib32. A few modules (e.g.
+# clearsilver's libneo_cgi) set LOCAL_NO_DEFAULT_COMPILER_FLAGS and build
+# 64-bit instead, so the native zlib1g-dev is installed too.
 RUN for d in /usr/lib/i386-linux-gnu /lib/i386-linux-gnu; do \
       for f in "$d"/lib*.so "$d"/lib*.so.* "$d"/lib*.a; do \
         [ -e "$f" ] || continue; \
@@ -23,7 +25,9 @@ RUN for d in /usr/lib/i386-linux-gnu /lib/i386-linux-gnu; do \
       done; \
     done \
  && echo 'int main(){return 0;}' > /tmp/t.c \
- && gcc-4.4 -m32 /tmp/t.c -o /tmp/t -lz -lncurses -lreadline -lX11 && rm /tmp/t /tmp/t.c
+ && gcc-4.4 -m32 /tmp/t.c -o /tmp/t -lz -lncurses -lreadline -lX11 \
+ && gcc-4.4 /tmp/t.c -o /tmp/t -lz \
+ && rm /tmp/t /tmp/t.c
 
 # Sun JDK 1.5.0_22 (AOSP 1.0 refuses anything else). Same file and checksum as
 # FroyoComb's envsetup.sh.
