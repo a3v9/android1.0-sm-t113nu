@@ -62,5 +62,15 @@ if [ ! -f "$SRC/recovery/tools/Android.mk" ] && grep -q '/tools/Android.mk' "$SR
     echo "  recovery: tools/Android.mk -> tools/ota/Android.mk"
 fi
 
+# 1.0's main.mk prunes ./vendor when it collects Android.mk files, so the
+# product's own Android.mk (prebuilt kernel + vtouch) would never be read.
+# Add it right after the board config is located.
+MAIN="$SRC/build/core/main.mk"
+if ! grep -q 'TARGET_PRODUCT_DIR)/Android.mk' "$MAIN"; then
+    sed -i '/^TARGET_PRODUCT_DIR := /a subdir_makefiles += $(wildcard $(TARGET_PRODUCT_DIR)/Android.mk)' "$MAIN"
+    grep -q 'TARGET_PRODUCT_DIR)/Android.mk' "$MAIN"
+    echo "  build: main.mk now includes \$(TARGET_PRODUCT_DIR)/Android.mk"
+fi
+
 touch "$STAMP"
 echo "prepared $SRC"
