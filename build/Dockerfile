@@ -13,6 +13,18 @@ RUN sed -Ei 's|https?://[a-z.]*archive\.ubuntu\.com|http://old-releases.ubuntu.c
  && ln -sf /usr/lib/i386-linux-gnu/mesa/libGL.so.1 /usr/lib/i386-linux-gnu/libGL.so \
  && rm -rf /var/lib/apt/lists/*
 
+# AOSP 1.0 builds all host tools with -m32, and gcc-4.4 on 12.04 only looks in
+# /usr/lib32 for 32-bit libraries, not in the multiarch dirs where the :i386
+# -dev packages put them ("cannot find -lz"). Mirror them into /usr/lib32.
+RUN for d in /usr/lib/i386-linux-gnu /lib/i386-linux-gnu; do \
+      for f in "$d"/lib*.so "$d"/lib*.so.* "$d"/lib*.a; do \
+        [ -e "$f" ] || continue; \
+        [ -e "/usr/lib32/$(basename "$f")" ] || ln -s "$f" /usr/lib32/; \
+      done; \
+    done \
+ && echo 'int main(){return 0;}' > /tmp/t.c \
+ && gcc-4.4 -m32 /tmp/t.c -o /tmp/t -lz -lncurses -lreadline -lX11 && rm /tmp/t /tmp/t.c
+
 # Sun JDK 1.5.0_22 (AOSP 1.0 refuses anything else). Same file and checksum as
 # FroyoComb's envsetup.sh.
 RUN wget -q -O /tmp/jdk5.bin https://archive.org/download/jdk-1_5_0_22-linux-i586/jdk-1_5_0_22-linux-amd64.bin \
