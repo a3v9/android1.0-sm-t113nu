@@ -54,5 +54,13 @@ for p in "$KIT"/patches/*.patch; do
     apply "$p"
 done
 
+# MLX's build-fixes adds "include .../tools/Android.mk" to recovery/Android.mk,
+# but in the 1.0 tree that makefile lives at tools/ota/Android.mk (it builds
+# make-update-script, which "make otapackage" needs).
+if [ ! -f "$SRC/recovery/tools/Android.mk" ] && grep -q '/tools/Android.mk' "$SRC/recovery/Android.mk"; then
+    sed -i 's#/tools/Android\.mk#/tools/ota/Android.mk#' "$SRC/recovery/Android.mk"
+    echo "  recovery: tools/Android.mk -> tools/ota/Android.mk"
+fi
+
 touch "$STAMP"
 echo "prepared $SRC"
