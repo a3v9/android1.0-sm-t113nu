@@ -7,6 +7,12 @@ KIT=$(cd "$(dirname "$0")/.." && pwd)
 MLX="$SRC/.mlx"
 STAMP="$SRC/.t113nu-prepared"
 
+# The vendor_mlx clone lives in $SRC/.mlx. The build's findleaves.sh walks
+# hidden directories too and would pick up .mlx/test/Android.mk (a second
+# vtouch module and MLX's empty test kernel). An empty Android.mk at the top
+# of .mlx hides everything below it.
+: > "$MLX/Android.mk"
+
 if [ -e "$STAMP" ]; then
     echo "already prepared ($STAMP)"; exit 0
 fi
